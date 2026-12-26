@@ -7,7 +7,7 @@ Everything runs in the browser. There is no server and the file is never uploade
     npm run dev      # http://localhost:5177
     npm test
     npm run build    # static site in dist/, can be hosted anywhere
-    npm run deploy   # build and publish to Cloudflare Pages
+    npm run deploy   # build and publish to Cloudflare (needs wrangler login)
 
 ## How it fits together
 
