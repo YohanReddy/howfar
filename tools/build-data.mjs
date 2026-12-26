@@ -29,4 +29,4 @@ fs.writeFileSync('public/data/states.json',JSON.stringify({q:Q,s:S}));
 console.log('states for',Object.keys(S).length,'countries; none for',miss.length,'IN lines',S.IN?.length);
 const cities=req('all-the-cities');
 const rows=cities.filter(c=>c.population>=1000&&c.featureCode!=='PPLX').sort((a,b)=>b.population-a.population).map(c=>[c.name,c.loc.coordinates[1].toFixed(3),c.loc.coordinates[0].toFixed(3),c.population,c.country,c.adminCode].join('\t'));
-fs.writeFileSync('public/data/cities.tsv',rows.join('\n'));console.log(rows.length,'cities',rows[0]);
+fs.writeFileSync('public/data/cities.txt',rows.join('\n'));console.log(rows.length,'cities',rows[0]);

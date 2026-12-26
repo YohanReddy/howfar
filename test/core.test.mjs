@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert';import fs from 'node:fs';
 import {parseTimeline,mergeParsed,TimelineError} from '../src/parse.js';import {analyse,cityIndex} from '../src/trips.js';import {sampleTimeline} from '../src/sample.js';
-const city=cityIndex(fs.readFileSync('public/data/cities.tsv','utf8'));
+const city=cityIndex(fs.readFileSync('public/data/cities.txt','utf8'));
 const run=j=>analyse(mergeParsed([parseTimeline(j)]),city);
 const check=y=>{assert.equal(y.year,2026);assert.equal(y.home.n,'Lisbon');assert.deepEqual(y.trips.map(t=>t.stops.map(s=>s.name)),[['Porto'],['Paris','Rome','Florence'],['Lagos'],['Tokyo','Kyoto']]);assert.equal(y.flights,5);assert.deepEqual(y.trips.map(t=>t.legs.map(l=>l.mode)),[['train','train'],['plane','plane','train','plane'],['car','car'],['plane','train','train','plane']]);
   for(const t of y.trips)for(const l of t.legs)for(const q of l.line)assert.ok(q.v.every(Number.isFinite))};
