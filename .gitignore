@@ -1,0 +1,9 @@
+node_modules
+dist
+.wrangler
+.DS_Store
+*.mp4
+.env*
+/Timeline*.json
+Records.json
+location-history.json
