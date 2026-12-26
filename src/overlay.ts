@@ -1,15 +1,16 @@
-import {ss,mix,clamp} from './geo.js';
+import {ss,mix,clamp} from './geo.ts';
+import type {Camera,Film,Label,Mode,Style,V3,XY,Year} from './types.ts';
 const FF="'Inter Variable',Inter,system-ui,sans-serif";
-const io=(t,a,b,f=.7)=>ss(a,a+f,t)*(1-ss(b-f,b,t));
+const io=(t:number,a:number,b:number,f=.7)=>ss(a,a+f,t)*(1-ss(b-f,b,t));
 const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const nf=n=>Math.round(n).toLocaleString('en-US');
-const BY={plane:'by air',train:'by train',metro:'by metro',car:'by road',bus:'by bus',motorbike:'by motorbike',bicycle:'by bicycle',ferry:'by boat',walk:'on foot'};
-export function dateRange(a,b){const x=new Date(a),y=new Date(b),d=x.getUTCDate(),e=y.getUTCDate(),m=MON[x.getUTCMonth()],n=MON[y.getUTCMonth()];return m===n?(d===e?`${d} ${m}`:`${d} – ${e} ${m}`):`${d} ${m} – ${e} ${n}`}
-export function overlay(x,F,t,st,cam,W){
+const nf=(n:number)=>Math.round(n).toLocaleString('en-US');
+const BY:Record<Mode,string>={plane:'by air',train:'by train',metro:'by metro',car:'by road',bus:'by bus',motorbike:'by motorbike',bicycle:'by bicycle',ferry:'by boat',walk:'on foot'};
+export function dateRange(a:number,b:number){const x=new Date(a),y=new Date(b),d=x.getUTCDate(),e=y.getUTCDate(),m=MON[x.getUTCMonth()],n=MON[y.getUTCMonth()];return m===n?(d===e?`${d} ${m}`:`${d} – ${e} ${m}`):`${d} ${m} – ${e} ${n}`}
+export function overlay(x:CanvasRenderingContext2D,F:Film,t:number,st:Style,cam:Camera,W:number){
   const P=F.portrait,k=W/F.W,o=F.opt;x.save();x.scale(k,k);x.textBaseline='alphabetic';
-  const text=(s,X,Y,size,a,col=st.paper,al='l',wt=500,halo=true)=>{if(a<=.004||!s)return;x.globalAlpha=a;x.font=`${wt} ${size}px ${FF}`;x.textAlign={l:'left',r:'right',c:'center'}[al];x.letterSpacing=(size>60?-size*.022:0)+'px';if(halo){x.shadowColor=`rgba(${st.shade},.95)`;x.shadowBlur=size*.28*k}x.fillStyle=col;x.fillText(s,X,Y);if(halo){x.fillText(s,X,Y);x.shadowBlur=0}};
-  const fit=(s,size,max,wt=500)=>{x.font=`${wt} ${size}px ${FF}`;x.letterSpacing=(size>60?-size*.022:0)+'px';const w=x.measureText(s).width;return w>max?size*max/w:size};
-  const grad=(g,a)=>{if(a<=.004)return;g.addColorStop(0,`rgba(${st.shade},${a})`);g.addColorStop(.45,`rgba(${st.shade},${a*.55})`);g.addColorStop(1,`rgba(${st.shade},0)`);x.globalAlpha=1;x.fillStyle=g;x.fillRect(0,0,F.W,F.H)};
+  const text=(s:string,X:number,Y:number,size:number,a:number,col=st.paper,al:Label['al']='l',wt=500,halo=true)=>{if(a<=.004||!s)return;x.globalAlpha=a;x.font=`${wt} ${size}px ${FF}`;x.textAlign=({l:'left',r:'right',c:'center'}as const)[al];x.letterSpacing=(size>60?-size*.022:0)+'px';if(halo){x.shadowColor=`rgba(${st.shade},.95)`;x.shadowBlur=size*.28*k}x.fillStyle=col;x.fillText(s,X,Y);if(halo){x.fillText(s,X,Y);x.shadowBlur=0}};
+  const fit=(s:string,size:number,max:number,wt=500)=>{x.font=`${wt} ${size}px ${FF}`;x.letterSpacing=(size>60?-size*.022:0)+'px';const w=x.measureText(s).width;return w>max?size*max/w:size};
+  const grad=(g:CanvasGradient,a:number)=>{if(a<=.004)return;g.addColorStop(0,`rgba(${st.shade},${a})`);g.addColorStop(.45,`rgba(${st.shade},${a*.55})`);g.addColorStop(1,`rgba(${st.shade},0)`);x.globalAlpha=1;x.fillStyle=g;x.fillRect(0,0,F.W,F.H)};
   const hud=io(t,F.tIn+.3,F.fin+.7,.9),fin=F.fin,D=F.dur,out=1-ss(D-4.9,D-4.1,t);
   // quiet areas behind type
   if(P){grad(x.createLinearGradient(0,F.H,0,F.H*.56),.92*hud);grad(x.createRadialGradient(900,270,0,900,270,430),.85*hud);grad(x.createLinearGradient(0,0,0,F.H*.46),.9*ss(fin+1.2,fin+2.4,t)*out)}
@@ -28,7 +29,7 @@ export function overlay(x,F,t,st,cam,W){
       x.globalAlpha=hud;x.fillStyle=st.paper;x.fillRect(x0+dd*bw-1,yb-(P?62:46),P?3:2,P?66:50);
     }
     const [rx,ry,S]=P?[1010,290,78]:[1770,118,58];x.font=`500 ${S*.44}px ${FF}`;x.letterSpacing='0px';const kw=x.measureText('km').width;
-    text('km',rx,ry,S*.44,hud,st.paper,'r');x.fontVariantNumeric='tabular-nums';text(nf(km),rx-kw-S*.2,ry,S,hud,st.paper,'r');
+    text('km',rx,ry,S*.44,hud,st.paper,'r');(x as {fontVariantNumeric?:string}).fontVariantNumeric='tabular-nums';text(nf(km),rx-kw-S*.2,ry,S,hud,st.paper,'r');
     const T=F.trips.find(q=>t>=q.t0+.4&&t<q.t1);
     if(o.dates){const d=new Date(Date.UTC(F.year.year,0,1)+Math.min(dd,F.yd-.01)*864e5);text(`${d.getUTCDate()} ${MON[d.getUTCMonth()]}`,rx,ry+(P?48:38),P?30:23,hud,st.dim,'r',400)}
     if(T){const r=T.runs.find(q=>t>=q.a-.1&&t<=q.b+.1);if(r)text(BY[r.mode]||'',rx,ry+(P?88:68)-(o.dates?0:P?40:30),P?30:23,hud*io(t,r.a-.1,r.b+.1,.2),st.dim,'r',400)}
@@ -40,10 +41,10 @@ export function overlay(x,F,t,st,cam,W){
     else{text(T.name,150,850+y,fit(T.name,80,mx),a);text(sub,154,898+y,25,io(t,T.t0+.6,T.t1+.05,.5),st.dim,'l',450)}
   }
   // names on the map
-  const L=P?40:31,at=v=>{const q=cam.project(v);return q&&[q[0]*F.W,q[1]*F.H]};
-  const edge=(p,name,lab,S)=>{const w=name.length*S*.55,[a,b]=lab.al==='l'?[p[0]+lab.tx,p[0]+lab.tx+w]:lab.al==='r'?[p[0]+lab.tx-w,p[0]+lab.tx]:[p[0]-w/2,p[0]+w/2];let e=ss(8,60,a)*(1-ss(F.W-60,F.W-8,b));
+  const L=P?40:31,at=(v:V3):XY|null=>{const q=cam.project(v);return q&&[q[0]*F.W,q[1]*F.H]};
+  const edge=(p:XY,name:string,lab:Label,S:number)=>{const w=name.length*S*.55,[a,b]=lab.al==='l'?[p[0]+lab.tx,p[0]+lab.tx+w]:lab.al==='r'?[p[0]+lab.tx-w,p[0]+lab.tx]:[p[0]-w/2,p[0]+w/2];let e=ss(8,60,a)*(1-ss(F.W-60,F.W-8,b));
     if(t<fin){const[ya,yb]=P?[1215,1270]:[740,790];e*=P||a<1250?1-ss(ya,yb,p[1]):1-ss(900,950,p[1]);const cx=P?640:1430,cy=P?395:215;if(b>cx)e*=ss(cy-20,cy+25,p[1])}return e};
-  const mark=(v,name,lab,a,S,ring=0)=>{if(a<=.004)return;const p=at(v);if(!p)return;a*=edge(p,name,lab,S);if(a<=.004)return;x.shadowBlur=0;
+  const mark=(v:V3,name:string,lab:Label,a:number,S:number,ring=0)=>{if(a<=.004)return;const p=at(v);if(!p)return;a*=edge(p,name,lab,S);if(a<=.004)return;x.shadowBlur=0;
     if(ring>0&&ring<1){x.globalAlpha=(1-ring)*.8*a;x.strokeStyle='#ff5400';x.lineWidth=3;x.beginPath();x.arc(p[0],p[1],6+44*ring,0,7);x.stroke()}
     x.globalAlpha=a;x.fillStyle=st.paper;x.beginPath();x.arc(p[0],p[1],S*.14,0,7);x.fill();text(name,p[0]+lab.tx,p[1]+lab.ty,S,a,st.paper,lab.al,500)};
   for(const T of F.trips){if(t<T.t0||t>T.t1+.4)continue;const off=1-ss(T.t1-.4,T.t1+.2,t);if(o.home)mark(F.homeV,F.homeName,T.homeLab,ss(T.t0+.3,T.t0+.9,t)*off*.92,L*.9);
@@ -60,11 +61,11 @@ export function overlay(x,F,t,st,cam,W){
   const fade=Math.max(1-ss(0,.9,t),ss(D-1.4,D-.15,t));if(fade>0){x.globalAlpha=fade;x.shadowBlur=0;x.fillStyle=`rgb(${st.bg.map(c=>Math.round(c*255)).join()})`;x.fillRect(0,0,F.W,F.H)}
   x.restore();
 }
-export function stats(Y){
-  const o=[];const pl=(n,a,b)=>`${n} ${n===1?a:b}`;
+export function stats(Y:Year){
+  const o:[string,string][]=[];const pl=(n:number,a:string,b:string)=>`${n} ${n===1?a:b}`;
   if(Y.countries.length>1)o.push([pl(Y.countries.length,'country','countries'),`${pl(Y.regions,'region','regions')} in all`]);else if(Y.regions>1)o.push([pl(Y.regions,Y.countries[0]==='IN'?'state':'region',Y.countries[0]==='IN'?'states':'regions'),'visited this year']);
-  const m=Object.entries(Y.by).filter(([k,v])=>k!=='walk'&&k!=='plane'&&v>=20).sort((a,b)=>b[1]-a[1]);const N={train:'by train',car:'by car',motorbike:'by motorbike',metro:'by metro',bus:'by bus',bicycle:'by bicycle',ferry:'by boat'};
-  const tr=m.find(e=>e[0]==='train'&&e[1]>300)||m[0];if(tr)o.push([nf(tr[1])+' km',N[tr[0]]]);
-  if(Y.flights)o.push([pl(Y.flights,'flight','flights'),nf(Y.by.plane)+' km by air']);else{const x=m.find(e=>e!==tr);if(x)o.push([nf(x[1])+' km',N[x[0]]])}
+  const m=(Object.entries(Y.by)as[Mode,number][]).filter(([k,v])=>k!=='walk'&&k!=='plane'&&v>=20).sort((a,b)=>b[1]-a[1]);const N:Partial<Record<Mode,string>>={train:'by train',car:'by car',motorbike:'by motorbike',metro:'by metro',bus:'by bus',bicycle:'by bicycle',ferry:'by boat'};
+  const tr=m.find(e=>e[0]==='train'&&e[1]>300)||m[0];if(tr)o.push([nf(tr[1])+' km',N[tr[0]]!]);
+  if(Y.flights)o.push([pl(Y.flights,'flight','flights'),nf(Y.by.plane!)+' km by air']);else{const x=m.find(e=>e!==tr);if(x)o.push([nf(x[1])+' km',N[x[0]]!])}
   return o.slice(0,3);
 }

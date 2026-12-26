@@ -13,15 +13,15 @@ Everything runs in the browser. There is no server and the file is never uploade
 
 | File | Job |
 | --- | --- |
-| `src/parse.js` | Reads Android, iPhone and older Takeout exports into one shape |
-| `src/trips.js` | Finds home, trips, stops and yearly totals |
-| `src/film.js` | Timing, camera, label placement |
-| `src/render.js` | WebGL2 globe, borders, routes, vehicles |
-| `src/overlay.js` | All type, drawn on a 2D canvas over the globe |
-| `src/music.js` | The score, synthesised in the browser |
-| `src/export.js` | MP4 through WebCodecs (mediabunny) |
-| `src/worker.js` | Reads the file off the main thread |
-| `tools/build-data.mjs` | Rebuilds the map, border and city files in `public/data` |
+| `src/parse.ts` | Reads Android, iPhone and older Takeout exports into one shape |
+| `src/trips.ts` | Finds home, trips, stops and yearly totals |
+| `src/film.ts` | Timing, camera, label placement |
+| `src/render.ts` | WebGL2 globe, borders, routes, vehicles |
+| `src/overlay.ts` | All type, drawn on a 2D canvas over the globe |
+| `src/music.ts` | The score, synthesised in the browser |
+| `src/export.ts` | MP4 through WebCodecs (mediabunny) |
+| `src/worker.ts` | Reads the file off the main thread |
+| `tools/build-data.ts` | Rebuilds the map, border and city files in `public/data` |
 
 `public/data/vehicles.bin` and `src/vehicles.json` hold the vehicle models. They were made separately and have no build script here.
 
