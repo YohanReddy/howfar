@@ -36,3 +36,10 @@ A Content-Security-Policy in `index.html` blocks requests to other sites.
 - Map shapes come from amCharts geodata, whose free licence asks for a visible credit link (see `public/data/AMCHARTS-LICENSE.txt`). Check whether that covers videos people save, or buy a licence.
 - City names are from GeoNames (CC BY 4.0), which also needs credit.
 - India's own view of its borders is used when home is in India; an international view otherwise.
+
+## License
+
+The code is [MIT](LICENSE). These files are not covered by it:
+
+- `public/data/world.json`, `world-in.json` and `states.json` are made from amCharts geodata and stay under the [amCharts license](public/data/AMCHARTS-LICENSE.txt).
+- `public/data/cities.txt` is made from [GeoNames](https://www.geonames.org/) data, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
