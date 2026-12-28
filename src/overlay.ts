@@ -58,6 +58,8 @@ export function overlay(x:CanvasRenderingContext2D,F:Film,t:number,st:Style,cam:
   else{text(big,150,350,fit(bigF,118,700,600),fA,st.paper,'l',600);text(F.fact,155,408,fit(F.fact,31,640),ss(f0+1.4,f0+2.2,t)*out,st.paper,'l',400);
     st_.forEach(([b,s],n)=>{const a=ss(f0+2.2+n*.5,f0+3+n*.5,t)*out;text(b,150,540+n*140,62,a);text(s,154,576+n*140,23,a,st.dim,'l',450)})}
   text(o.ending,F.W/2,P?1440:850,fit(o.ending,P?84:72,F.W*.84),ss(D-3.9,D-3,t)*(1-ss(D-1.3,D-.4,t)),st.paper,'c',500);
+  // the map and city licences ask for a visible credit, and a saved video has no page around it to carry one
+  text('Map: amcharts.com  ·  Cities: geonames.org, CC BY 4.0',F.W/2,P?1850:1040,P?26:20,ss(f0,f0+.8,t),st.dim,'c',450);
   const fade=Math.max(1-ss(0,.9,t),ss(D-1.4,D-.15,t));if(fade>0){x.globalAlpha=fade;x.shadowBlur=0;x.fillStyle=`rgb(${st.bg.map(c=>Math.round(c*255)).join()})`;x.fillRect(0,0,F.W,F.H)}
   x.restore();
 }

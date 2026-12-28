@@ -7,7 +7,7 @@ Everything runs in the browser. There is no server and the file is never uploade
     npm run dev      # http://localhost:5177
     npm test
     npm run build    # static site in dist/, can be hosted anywhere
-    npm run deploy   # build and publish to Cloudflare (needs wrangler login)
+    npm run deploy   # test, build and publish to Cloudflare (needs wrangler login)
 
 ## How it fits together
 
@@ -27,14 +27,16 @@ Everything runs in the browser. There is no server and the file is never uploade
 
 ## Privacy
 
-Trips start, end and stop at city centres. Path points within 2.5 km of home, work and other frequent places are dropped.
+Trips start, end and stop at city centres. Where no city is close, the point is blurred to a grid of about 10 km.
+Path points within 2.5 km of home, work and other frequent places are dropped. A place counts as frequent if Google labels it so, or if it was visited on five or more days.
 Map and city files cover the whole world, so loading them reveals nothing about the user.
 A Content-Security-Policy in `index.html` blocks requests to other sites.
 
 ## Before a public launch
 
-- Map shapes come from amCharts geodata, whose free licence asks for a visible credit link (see `public/data/AMCHARTS-LICENSE.txt`). Check whether that covers videos people save, or buy a licence.
-- City names are from GeoNames (CC BY 4.0), which also needs credit.
+- The site address is set once, as `SITE` in `vite.config.ts`. Change it when the domain changes; `public/og.jpg` is the link preview picture.
+- Map shapes come from amCharts geodata, whose free licence asks for a visible credit link (see `public/data/AMCHARTS-LICENSE.txt`). The page links to them and the end of every film names them, but a video cannot carry a link. Ask amCharts whether that is enough, or buy a licence.
+- City names are from GeoNames (CC BY 4.0), which also needs credit; it is given in the same two places.
 - India's own view of its borders is used when home is in India; an international view otherwise.
 
 ## License

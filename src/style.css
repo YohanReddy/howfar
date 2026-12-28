@@ -18,6 +18,8 @@ h1,h2,p{margin:0}h1{font-weight:600;letter-spacing:-.035em;line-height:1.02;font
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .help{margin-top:18px;border-top:1px solid var(--line)}.help details{border-bottom:1px solid var(--line);background:rgba(0,0,0,.6)}.help summary{padding:13px 2px;cursor:pointer;font-weight:500}.help p{padding:0 2px 14px;color:#c6c6c9}
 .err{color:#ffb595;margin-top:14px}.foot{margin-top:18px;font-size:13px}.foot a{color:inherit}
+.about{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:36px clamp(24px,5vw,80px);padding:clamp(36px,5vw,72px) clamp(20px,5vw,72px);border-top:1px solid var(--line)}
+.about h2{font-size:17px;font-weight:600;margin-bottom:8px}.about p{color:#c6c6c9;max-width:60ch}.about a{color:inherit}
 /* studio */
 .studio{height:100%;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) 400px}
 .stage{display:flex;flex-direction:column;min-width:0;min-height:0;background:#161617}.view{flex:1;min-height:0;display:grid;place-items:center;padding:22px;position:relative}

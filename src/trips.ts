@@ -5,6 +5,10 @@ type Draft=Omit<Year,'days'|'regions'|'countries'>&{days:Float64Array;regions:Ma
 type Away={home:LatLng;start:number;end?:number;v:Visit[]};
 type Hop={mode:Mode|null;s:number;e:number;off:number;offE:number;P:Pt[]};
 const HR=36e5,DAY=24*HR,FAR=70;
+const HIDE=2.5,OFTEN=5; // km kept clear around a private place; days of visits that make a place private
+// an exact spot, blurred to a grid of about 10 km
+const coarse=(p:LatLng):LatLng=>[Math.round(p[0]*10)/10,Math.round(p[1]*10)/10];
+const isPrivate=(priv:LatLng[],p:LatLng)=>priv.some(h=>Math.abs(h[0]-p[0])<.03&&km(h,p)<HIDE);
 export function cityIndex(tsv:string):FindCity{
   const g=new Map<string,City[]>();
   for(const l of tsv.split('\n')){const[n,la,lo,p,cc,ad]=l.split('\t');const c:City={n:n.normalize('NFD').replace(/\u0304/g,'').normalize('NFC'),p:[+la,+lo],pop:+p,cc,ad};const k=Math.floor(la as unknown as number)+','+Math.floor(lo as unknown as number);let b=g.get(k);if(!b)g.set(k,b=[]);b.push(c)}
@@ -42,8 +46,14 @@ const lowerBound=(a:Pt[],t:number)=>{let l=0,h=a.length;while(l<h){const m=(l+h)
 export function analyse(data:Parsed,city:FindCity):Year[]{
   const {visits,acts,pts}=data;
   const home=homes(visits.length?visits:acts.map(a=>({s:a.s,e:a.s+HR,off:a.off,p:a.a})));
-  const priv=[...data.priv];
-  for(const v of visits)if(v.type&&!priv.some(p=>km(p,v.p)<.5))priv.push(v.p);
+  const priv=[...data.priv],hide=(p:LatLng)=>{if(!priv.some(q=>km(q,p)<.5))priv.push(p)};
+  // many exports carry no home or work labels, so places visited on several days count as private too
+  const often=new Map<string,{p:LatLng;days:Set<number>}>();
+  for(const v of visits){
+    if(v.type){hide(v.p);continue}
+    const k=v.p[0].toFixed(2)+','+v.p[1].toFixed(2);let o=often.get(k);if(!o)often.set(k,o={p:v.p,days:new Set()});o.days.add(Math.floor((v.s+v.off*6e4)/DAY));
+  }
+  for(const o of often.values())if(o.days.size>=OFTEN)hide(o.p);
   const years=new Map<number,Draft>();
   const Y=(y:number)=>{if(!years.has(y))years.set(y,{year:y,days:new Float64Array(367),km:0,by:{},flights:0,regions:new Map(),countries:new Set(),trips:[],home:null});return years.get(y)!};
   for(const a of acts){
@@ -73,7 +83,7 @@ const isFlight=(a:Act,d:number)=>a.mode==='plane'||(d>250&&speed(d,a.e-a.s)>230)
 
 function makeTrip(c:Required<Away>,acts:Act[],pts:Pt[],city:FindCity,priv:LatLng[]):Trip|null{
   const {home,start,end}=c;if(end-start>75*DAY)return null;
-  const hc:Place=city(home)||{n:'Home',p:home,cc:'',ad:''};
+  const hc:Place=city(home)||{n:'Home',p:coarse(home),cc:'',ad:''};
   const L:Hop[]=[];let at=home,atT=start;
   const near=(s:number,e:number)=>{const o:Pt[]=[];for(let i=lowerBound(pts,s);i<pts.length&&pts[i].t<=e;i++)o.push(pts[i]);return o};
   const push=(mode:Mode|null,a:LatLng,b:LatLng,s:number,e:number,off:number,offE:number)=>{const P=mode==='plane'?[]:near(s,e);L.push({mode,s,e,off,offE,P:[{t:s,p:a},...P,{t:e,p:b}]})};
@@ -104,7 +114,7 @@ function makeTrip(c:Required<Away>,acts:Act[],pts:Pt[],city:FindCity,priv:LatLng
   for(const l of L){
     let P=l.P;
     if(l.mode!=='plane'){
-      P=P.filter((q,i)=>i===0||i===P.length-1||!priv.some(h=>km(h,q.p)<2.5));
+      P=P.filter((q,i)=>i===0||i===P.length-1||!isPrivate(priv,q.p));
       for(let k=0;k<3;k++)P=P.filter((q,i,a)=>{if(!i||i===a.length-1)return true;const x=km(a[i-1].p,q.p),y=km(q.p,a[i+1].p),z=km(a[i-1].p,a[i+1].p);return!(x+y>2.4*z+Math.max(4,ext*.02)||speed(x,q.t-a[i-1].t)>350&&x>5)});
     }
     let span=0;for(const q of P)span=Math.max(span,km(P[0].p,q.p));
@@ -114,8 +124,8 @@ function makeTrip(c:Required<Away>,acts:Act[],pts:Pt[],city:FindCity,priv:LatLng
     if(prev&&prev.mode===m&&m!=='plane'&&!atStop){prev.P.push(...P);prev.e=l.e+l.offE*6e4}else legs.push({mode:m,P:[...P],s:l.s+l.off*6e4,e:l.e+l.offE*6e4});
   }
   if(!legs.length)return null;
-  // snap ends to city centres so exact addresses never appear
-  const snap=(p:LatLng)=>{const n=city(p);if(km(p,hc.p)<40)return hc.p;for(const s of stops)if(km(p,s.p)<18)return s.p;return n&&km(p,n.p)<15?n.p:p};
+  // snap ends to city centres, or blur them where no city is close, so exact addresses never appear
+  const snap=(p:LatLng)=>{const n=city(p);if(km(p,hc.p)<40)return hc.p;for(const s of stops)if(km(p,s.p)<18)return s.p;return n&&km(p,n.p)<15?n.p:coarse(p)};
   let last=hc.p;
   for(let i=0;i<legs.length;i++){
     const l=legs[i];let a=last,b=i===legs.length-1?hc.p:snap(l.P[l.P.length-1].p);
@@ -125,7 +135,8 @@ function makeTrip(c:Required<Away>,acts:Act[],pts:Pt[],city:FindCity,priv:LatLng
     if(l.mode==='plane'){const n=Math.max(16,Math.min(96,Math.round(D/40)));line=Array.from({length:n+1},(_,k)=>({v:slerp(vec(a),vec(b),k/n),u:k/n}))}
     else{
       const Q=[{p:a,t:l.P[0].t}];
-      for(const q of l.P.slice(1,-1))if(km(Q[Q.length-1].p,q.p)>=spacing&&km(q.p,b)>=spacing&&(km(q.p,hc.p)>5))Q.push(q);
+      // joined legs carry the exact place where one ended and the next began, so private places are checked again here
+      for(const q of l.P.slice(1,-1))if(!isPrivate(priv,q.p)&&km(Q[Q.length-1].p,q.p)>=spacing&&km(q.p,b)>=spacing&&(km(q.p,hc.p)>5))Q.push(q);
       Q.push({p:b,t:l.P[l.P.length-1].t});
       line=[];for(let k=0;k<Q.length;k++){const n=k?Math.max(1,Math.ceil(km(Q[k-1].p,Q[k].p)/(spacing*2.5))):1;for(let j=1;j<=n;j++)line.push({v:k?slerp(vec(Q[k-1].p),vec(Q[k].p),j/n):vec(a),u:0})}
       const V=line.map(q=>q.v);for(let r=0;r<3;r++)for(let k=1;k<V.length-1;k++)V[k]=norm(add(add(scaled(V[k],2),V[k-1]),V[k+1]));line.forEach((q,k)=>q.v=V[k]);

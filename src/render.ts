@@ -64,22 +64,26 @@ void main(){if(solid.a>0.){o=vec4(solid.rgb,1);return;}vec3 n=normalize(N);float
 function prog(g:WebGL2RenderingContext,v:string,f:string):Program{const p=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]]as[number,string][]){const h=g.createShader(t)!;g.shaderSource(h,s);g.compileShader(h);if(!g.getShaderParameter(h,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(h)!);g.attachShader(p,h)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p)!);const u:Program['u']={};const n=g.getProgramParameter(p,g.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=g.getActiveUniform(p,i)!;u[a.name]=g.getUniformLocation(p,a.name)}return{p,u}}
 export function decode(rings:number[][],q:number){return rings.map(r=>{const o=new Float32Array(r.length);let x=0,y=0;for(let i=0;i<r.length;i+=2){x+=r[i];y+=r[i+1];o[i]=x/q;o[i+1]=y/q}return o})}
 export class Renderer{
-  g:WebGL2RenderingContext;c:HTMLCanvasElement;G:Program;L:Program;V:Program;empty:WebGLVertexArrayObject;
-  lines:Record<string,{vao:WebGLVertexArrayObject;b:WebGLBuffer;n:number}>;
-  lost?:boolean;vao?:WebGLVertexArrayObject;mapKey?:string;world?:World;mw?:WebGLTexture;mr?:WebGLTexture;reg?:Bounds|null;film!:Scene;cam!:Camera;
+  g:WebGL2RenderingContext;c:HTMLCanvasElement;G!:Program;L!:Program;V!:Program;empty!:WebGLVertexArrayObject;
+  lines!:Record<string,{vao:WebGLVertexArrayObject;b:WebGLBuffer;n:number}>;
+  onrestore?:()=>void;private buf?:ArrayBuffer;private map?:Parameters<Renderer['setMap']>;vao?:WebGLVertexArrayObject;mapKey?:string;world?:World;mw?:WebGLTexture;mr?:WebGLTexture;reg?:Bounds|null;film!:Scene;cam!:Camera;
   constructor(canvas:HTMLCanvasElement){
     const g=this.g=canvas.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})!;if(!g)throw Error('This browser cannot draw 3D graphics (WebGL2).');
-    this.c=canvas;this.G=prog(g,GV,GF);this.L=prog(g,LV,LF);this.V=prog(g,VV,VF);this.empty=g.createVertexArray();this.lines={};
-    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.lost=true});
+    this.c=canvas;this.setup();
+    // the system can take the graphics away at any time; everything on the card is then gone and has to be made again
+    canvas.addEventListener('webglcontextlost',e=>e.preventDefault());
+    canvas.addEventListener('webglcontextrestored',()=>{this.setup();this.vao=this.mw=this.mr=this.mapKey=undefined;if(this.buf)this.setVehicles(this.buf);if(this.map)this.setMap(...this.map);if(this.film)this.setFilm(this.film);this.onrestore?.()});
   }
-  setVehicles(buf:ArrayBuffer){const g=this.g;this.vao=g.createVertexArray();g.bindVertexArray(this.vao);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,buf,g.STATIC_DRAW);
+  get lost(){return this.g.isContextLost()}
+  private setup(){const g=this.g;if(this.lost)throw Error('The graphics on this device are not available right now. Please reload the page.');this.G=prog(g,GV,GF);this.L=prog(g,LV,LF);this.V=prog(g,VV,VF);this.empty=g.createVertexArray();this.lines={}}
+  setVehicles(buf:ArrayBuffer){this.buf=buf;if(this.lost)return;const g=this.g;this.vao=g.createVertexArray();g.bindVertexArray(this.vao);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,buf,g.STATIC_DRAW);
     g.enableVertexAttribArray(0);g.vertexAttribPointer(0,3,g.SHORT,true,16,0);g.enableVertexAttribArray(1);g.vertexAttribPointer(1,3,g.BYTE,true,16,8);g.enableVertexAttribArray(2);g.vertexAttribPointer(2,3,g.UNSIGNED_BYTE,true,16,12);g.bindVertexArray(null)}
   line(name:string,data:Float32Array<ArrayBuffer>){ // data: 8 floats per segment
     const g=this.g;let l=this.lines[name];if(!l){l=this.lines[name]={vao:g.createVertexArray(),b:g.createBuffer(),n:0};g.bindVertexArray(l.vao);g.bindBuffer(g.ARRAY_BUFFER,l.b);for(const[i,n,o]of[[0,3,0],[1,3,12],[2,2,24]]){g.enableVertexAttribArray(i);g.vertexAttribPointer(i,n,g.FLOAT,false,32,o);g.vertexAttribDivisor(i,1)}g.bindVertexArray(null)}
     g.bindBuffer(g.ARRAY_BUFFER,l.b);g.bufferData(g.ARRAY_BUFFER,data,g.STATIC_DRAW);l.n=data.length/8;
   }
   setMap(world:World,states:States,film:Pick<Film,'countries'|'bounds'>){
-    const key=film.countries.join()+JSON.stringify(film.bounds);if(this.mapKey===key&&this.world===world)return;this.mapKey=key;this.world=world;
+    this.map=[world,states,film];if(this.lost)return;const key=film.countries.join()+JSON.stringify(film.bounds);if(this.mapKey===key&&this.world===world)return;this.mapKey=key;this.world=world;
     const g=this.g,F=world.f.map(f=>({id:f.id,r:f.d||(f.d=decode(f.r,world.q))})),hi=new Set(film.countries);
     const draw=(w:number,h:number,X:(x:number)=>number,Y:(y:number)=>number,shift:number[])=>{const c=new OffscreenCanvas(w,h),x=c.getContext('2d')!;x.fillStyle='#000';x.fillRect(0,0,w,h);for(const f of F){x.fillStyle=hi.has(f.id)?'#ff0':'#f00';for(const s of shift){x.beginPath();for(const r of f.r){for(let i=0;i<r.length;i+=2){const a=X(r[i]+s),b=Y(r[i+1]);i?x.lineTo(a,b):x.moveTo(a,b)}x.closePath()}x.fill('evenodd')}}return c};
     const tex=(old:WebGLTexture|undefined,c:OffscreenCanvas)=>{if(old)g.deleteTexture(old);const t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,c);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);return t};
@@ -90,9 +94,9 @@ export class Renderer{
     this.line('world',segs(F.filter(f=>!hi.has(f.id)).flatMap(f=>f.r)));this.line('own',segs(F.filter(f=>hi.has(f.id)).flatMap(f=>f.r)));
     this.line('states',segs(film.countries.flatMap(c=>states.s[c]?decode(states.s[c],states.q):[])));
   }
-  setFilm(film:Scene){this.film=film;film.trips.forEach((T,i)=>{const o:number[]=[];for(let k=1;k<T.P.length;k++)if(T.s[k]>T.s[k-1])o.push(...T.P[k-1],...T.P[k],T.tm[k-1],T.tm[k]);this.line('t'+i,new Float32Array(o))})}
+  setFilm(film:Scene){this.film=film;if(this.lost)return;film.trips.forEach((T,i)=>{const o:number[]=[];for(let k=1;k<T.P.length;k++)if(T.s[k]>T.s[k-1])o.push(...T.P[k-1],...T.P[k],T.tm[k-1],T.tm[k]);this.line('t'+i,new Float32Array(o))})}
   draw(t:number,st:Style){
-    const g=this.g,F=this.film,W=this.c.width,H=this.c.height,cam=F.cam(t),px=Math.min(W,H)/1080;this.cam=cam;
+    const g=this.g,F=this.film,W=this.c.width,H=this.c.height,cam=F.cam(t),px=Math.min(W,H)/1080;this.cam=cam;if(this.lost)return;
     g.viewport(0,0,W,H);g.disable(g.DEPTH_TEST);g.disable(g.BLEND);g.depthMask(true);g.clearColor(...st.bg,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
     let u=this.G.u;g.useProgram(this.G.p);g.bindVertexArray(this.empty);
     const la=Math.asin(cam.C[2]),lo=Math.atan2(cam.C[1],cam.C[0]);

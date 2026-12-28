@@ -24,16 +24,18 @@ function tm(s:Raw,min?:number|null):Time|null{
 const guessOff=(o:number|null,p:LatLng)=>o!=null?o:p?Math.round(p[1]/15)*60:0;
 const MODE:Record<string,Mode>={FLYING:'plane',IN_TRAIN:'train',IN_SUBWAY:'metro',IN_TRAM:'metro',IN_BUS:'bus',IN_PASSENGER_VEHICLE:'car',IN_VEHICLE:'car',IN_TAXI:'car',IN_ROAD_VEHICLE:'car',IN_RAIL_VEHICLE:'train',MOTORCYCLING:'motorbike',CYCLING:'bicycle',WALKING:'walk',RUNNING:'walk',ON_FOOT:'walk',HIKING:'walk',IN_FERRY:'ferry',BOATING:'ferry',SAILING:'ferry',ON_BICYCLE:'bicycle',IN_CABLECAR:'metro',IN_GONDOLA_LIFT:'metro',IN_FUNICULAR:'metro'};
 const mode=(s:Raw):Mode|null=>MODE[String(s||'').toUpperCase().trim().replace(/[\s-]+/g,'_')]||null;
+// one damaged entry must not cost the user the whole file
+const each=(list:Raw[],read:(x:Raw,out:Parsed)=>void,out:Parsed)=>{for(const x of list)try{read(x,out)}catch{}};
 const kind=(s:Raw):Visit['type']=>/HOME/i.test(s||'')?'home':/WORK/i.test(s||'')?'work':null;
 
 export function parseTimeline(json:Raw):Parsed{
   const out:Parsed={visits:[],acts:[],pts:[],priv:[]};
   const segs=Array.isArray(json)?json:json&&json.semanticSegments;
-  if(Array.isArray(segs))segs.forEach(s=>segment(s,out));
-  else if(json&&Array.isArray(json.timelineObjects))json.timelineObjects.forEach((o:Raw)=>legacy(o,out));
+  if(Array.isArray(segs))each(segs,segment,out);
+  else if(json&&Array.isArray(json.timelineObjects))each(json.timelineObjects,legacy,out);
   else if(json&&Array.isArray(json.locations))throw new TimelineError('This is a raw location log (Records.json). It has no trips or visits in it. Please use the Timeline export from your phone, or the monthly files in the "Semantic Location History" folder.');
   else throw new TimelineError('This file does not look like a Google Timeline export. The file is usually called Timeline.json or location-history.json.');
-  for(const f of (json.userLocationProfile&&json.userLocationProfile.frequentPlaces)||[]){const p=ll(f.placeLocation);if(p)out.priv.push(p)}
+  const places=json.userLocationProfile?.frequentPlaces;if(Array.isArray(places))each(places,f=>{const p=ll(f.placeLocation);if(p)out.priv.push(p)},out);
   return out;
 }
 function segment(s:Raw,out:Parsed){
@@ -56,7 +58,7 @@ function legacy(o:Raw,out:Parsed){
   }else if(o.activitySegment){
     const v=o.activitySegment,[a,b]=D(v.duration),p=ll(v.startLocation),q=ll(v.endLocation);if(!a||!b)return;
     const way=(v.simplifiedRawPath&&v.simplifiedRawPath.points)||(v.waypointPath&&v.waypointPath.waypoints)||[];
-    way.forEach((w:Raw,i:number)=>{const r=ll(w);if(r)out.pts.push({t:w.timestamp||w.timestampMs?tm(w.timestamp||w.timestampMs)!.t:a.t+(b.t-a.t)*(i+1)/(way.length+1),p:r})});
+    way.forEach((w:Raw,i:number)=>{const r=ll(w);if(r)out.pts.push({t:tm(w.timestamp||w.timestampMs)?.t??a.t+(b.t-a.t)*(i+1)/(way.length+1),p:r})});
     if(p&&q)out.acts.push({s:a.t,e:b.t,off:guessOff(null,p),offE:guessOff(null,q),a:p,b:q,km:(+v.distance||+v.distanceMeters||0)/1000||km(p,q),mode:mode(v.activityType)});
   }
 }
